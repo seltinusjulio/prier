@@ -1,0 +1,294 @@
+name: Tauri Windows Portable Build & Auto-Release
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      force_version:
+        description: 'Paksa nomor versi rilis (contoh: 1.2.0). Kosongkan untuk otomatis.'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Buat tag & terbitkan GitHub Release untuk run manual ini?'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tauri-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality-gate:
+    name: Quality Gate (Typecheck, Lint & Coverage)
+    if: ${{ !(github.event_name == 'push' && contains(github.event.head_commit.message, '[skip ci]')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/npm-cache
+          key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json', 'bun.lock', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Install dependencies
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm-cache
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run quality gate (tsc + oxlint + vitest >90%)
+        run: npm run check
+
+  prepare-release:
+    name: Auto-Bump Version, CHANGELOG & Tag
+    needs: quality-gate
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.release.outputs.should_release }}
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      release_sha: ${{ steps.commit.outputs.release_sha }}
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Compute next SemVer, sync manifests & update CHANGELOG.md
+        id: release
+        run: |
+          if [ -n "${{ inputs.force_version }}" ]; then
+            node scripts/auto-release.js --force-version "${{ inputs.force_version }}"
+          else
+            node scripts/auto-release.js
+          fi
+
+      - name: Commit release files, create tag & push to main
+        id: commit
+        if: steps.release.outputs.should_release == 'true'
+        run: |
+          TAG="${{ steps.release.outputs.tag }}"
+          VER="${{ steps.release.outputs.version }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): ${TAG} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG sudah ada; melewati pembuatan tag ulang."
+          else
+            git tag -a "$TAG" -m "Prier ${TAG}"
+            git push origin "$TAG"
+          fi
+
+          echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build-windows-portable:
+    name: Build Windows x64 Portable (.exe) & Release
+    needs: [quality-gate, prepare-release]
+    if: >-
+      always() &&
+      needs.quality-gate.result == 'success' &&
+      (needs.prepare-release.result == 'success' || needs.prepare-release.result == 'skipped')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout target commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.release_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Resolve build version & artifact label
+        id: meta
+        shell: pwsh
+        run: |
+          $shortSha = $env:GITHUB_SHA.Substring(0, 7)
+          $isRelease = "${{ needs.prepare-release.outputs.should_release }}" -eq "true"
+          if ($isRelease) {
+            $ver = "${{ needs.prepare-release.outputs.version }}"
+            $tag = "${{ needs.prepare-release.outputs.tag }}"
+            $label = $tag
+          } elseif ("${{ inputs.force_version }}" -ne "") {
+            $ver = "${{ inputs.force_version }}".TrimStart('v')
+            $tag = "v$ver"
+            $label = "$tag-$shortSha"
+          } else {
+            $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+            $ver = $pkg.version
+            $tag = "v$ver"
+            $label = "v$ver-$shortSha"
+          }
+          echo "is_release=$isRelease" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          echo "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          echo "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          echo "label=$label" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/npm-cache
+          key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json', 'bun.lock', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust & Cargo artifacts (src-tauri)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+
+      - name: Cache Vite build cache
+        uses: actions/cache@v5
+        with:
+          path: node_modules/.vite
+          key: vite-win-${{ hashFiles('package-lock.json', 'bun.lock', 'package.json', 'vite.config.ts') }}
+          restore-keys: |
+            vite-win-
+
+      - name: Install frontend dependencies
+        shell: pwsh
+        env:
+          npm_config_cache: ${{ runner.temp }}\npm-cache
+        run: |
+          if (Test-Path "package-lock.json") {
+            npm ci
+          } else {
+            npm install --no-audit --no-fund
+          }
+
+      - name: Build Tauri portable Windows binary (no installer)
+        run: npm run tauri:build:portable
+
+      - name: Package portable .exe, ZIP & SHA-256 checksum
+        shell: pwsh
+        run: |
+          $label = "${{ steps.meta.outputs.label }}"
+          $outRoot = "release-portable"
+          $stageDir = "$outRoot\Prier-$label-windows-x64-portable"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+          $exeSource = "src-tauri\target\release\harmoninot.exe"
+          if (-not (Test-Path $exeSource)) {
+            throw "Binary portable tidak ditemukan di $exeSource"
+          }
+
+          Copy-Item $exeSource "$stageDir\Prier.exe"
+          Copy-Item $exeSource "$outRoot\Prier-$label-windows-x64-portable.exe"
+          if (Test-Path "CHANGELOG.md") {
+            Copy-Item "CHANGELOG.md" "$stageDir\CHANGELOG.md"
+          }
+
+          @"
+          Prier $label — Edisi Portabel Windows (Offline Murni)
+          ==========================================================
+
+          Cara Menjalankan:
+          1. Ekstrak seluruh isi berkas ZIP ini ke folder mana saja (atau jalankan Prier.exe langsung).
+          2. Klik ganda Prier.exe. Tidak perlu instalasi dan tidak perlu koneksi internet.
+
+          Catatan Penting:
+          - Memerlukan Microsoft Edge WebView2 Runtime (sudah bawaan Windows 10/11).
+          - Jika Windows SmartScreen menampilkan peringatan penerbit tidak dikenal,
+            pilih "More info" -> "Run anyway".
+          - Proyek dapat disimpan (.prier), diekspor ke MusicXML/SVG,
+            atau dicetak ke PDF melalui "Microsoft Print to PDF".
+          "@ | Set-Content -Path "$stageDir\README-PORTABLE.txt" -Encoding UTF8
+
+          $zipName = "Prier-$label-windows-x64-portable.zip"
+          $exeName = "Prier-$label-windows-x64-portable.exe"
+          Compress-Archive -Path "$stageDir\*" -DestinationPath "$outRoot\$zipName" -Force
+
+          $zipHash = (Get-FileHash "$outRoot\$zipName" -Algorithm SHA256).Hash.ToLower()
+          $exeHash = (Get-FileHash "$outRoot\$exeName" -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$zipHash  $zipName"
+            "$exeHash  $exeName"
+          ) | Set-Content -Path "$outRoot\SHA256SUMS.txt" -Encoding ASCII
+
+      - name: Upload portable Windows artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: Prier-${{ steps.meta.outputs.label }}-windows-x64-portable
+          path: |
+            release-portable/*.zip
+            release-portable/*.exe
+            release-portable/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Extract release notes from CHANGELOG.md
+        if: needs.prepare-release.outputs.should_release == 'true'
+        shell: pwsh
+        run: |
+          node scripts/extract-changelog.mjs "${{ steps.meta.outputs.version }}" | Set-Content -Path "release-portable\RELEASE_NOTES.md" -Encoding UTF8
+
+      - name: Publish GitHub Release
+        if: needs.prepare-release.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Prier ${{ steps.meta.outputs.tag }} (Windows Portable)
+          body_path: release-portable/RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          files: |
+            release-portable/*.zip
+            release-portable/*.exe
+            release-portable/SHA256SUMS.txt

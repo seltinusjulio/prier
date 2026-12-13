@@ -1,0 +1,8 @@
+{
+  "name": "Remix Prier - Score Studio",
+  "description": "Suite profesional ukir dan penyunting notasi angka Indonesia (not angka) SATB dengan sinkronisasi piano roll MIDI, partitur not balok, suku kata lirik otomatis, sintesis audio, dan ekspor MusicXML/PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

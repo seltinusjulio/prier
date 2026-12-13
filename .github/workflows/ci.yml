@@ -1,0 +1,60 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - '**/*.md'
+      - '.gitignore'
+      - 'LICENSE'
+      - 'LICENSE.*'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Cache npm dependencies
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/npm-cache
+          key: ${{ runner.os }}-npm-${{ hashFiles('package-lock.json', 'bun.lock', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-
+
+      - name: Install dependencies
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm-cache
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Run full quality gate (TypeScript + Oxlint + Vitest Coverage)
+        run: npm run check
+
+      - name: Verify production web bundle
+        run: npm run build
+
+      - name: Verify 100% offline bundle & version integrity
+        run: npm run verify:offline
