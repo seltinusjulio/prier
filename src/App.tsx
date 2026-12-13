@@ -22,6 +22,7 @@ import {
 import {
   ProjectHistoryItem,
   NewProjectOptions,
+  createProjectId,
   createScoreFromTemplate,
   loadProjectHistory,
   upsertProjectInHistory,
@@ -52,6 +53,13 @@ import { PanelToggleButton } from './components/PanelToggleButton';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { applyThemeToDocument, loadSavedTheme, saveTheme, UiTheme } from './utils/themeStorage';
 import { clampBottomPanelHeight, DEFAULT_BOTTOM_PANEL_HEIGHT } from './utils/workspaceLayout';
+import {
+  createNewVoiceTrack,
+  deriveTrackShortName,
+  getNextTrackId,
+  MAX_VOICE_TRACKS,
+  VoicePresetOption,
+} from './utils/trackManagerUtils';
 import { Home, Play, Pause, Square, AlertCircle, CheckCircle2, RotateCcw, X, Moon, Sun } from 'lucide-react';
 
 type ToastTone = 'info' | 'success' | 'error';
@@ -342,16 +350,18 @@ export default function App() {
     if (historyLength === 0 || appView !== 'editor') return;
     const timer = setTimeout(() => {
       saveRecoveryDraft(score);
+      const isNewHistoryEntry = !activeProjectIdRef.current;
+      const stableProjectId = activeProjectIdRef.current || createProjectId();
+      if (isNewHistoryEntry) {
+        activeProjectIdRef.current = stableProjectId;
+        setActiveProjectId(stableProjectId);
+      }
       setProjectHistory((prev) => {
-        const { items, item } = upsertProjectInHistory(prev, {
-          id: activeProjectIdRef.current,
+        const { items } = upsertProjectInHistory(prev, {
+          id: stableProjectId,
           score,
-          source: activeProjectIdRef.current ? undefined : 'created',
+          source: isNewHistoryEntry ? 'created' : undefined,
         });
-        if (activeProjectIdRef.current !== item.id) {
-          activeProjectIdRef.current = item.id;
-          setActiveProjectId(item.id);
-        }
         return items;
       });
     }, 600);
@@ -916,6 +926,87 @@ export default function App() {
     }));
   };
 
+  // Add, rename, toggle clef, or delete voice tracks dynamically
+  const handleAddTrack = (preset?: VoicePresetOption) => {
+    if (score.tracks.length >= MAX_VOICE_TRACKS) {
+      showToast(`Maksimum ${MAX_VOICE_TRACKS} jalur suara tercapai.`, 'info');
+      return;
+    }
+    const newTrack = createNewVoiceTrack(score, preset);
+    setScore(prev => ({
+      ...prev,
+      tracks: [...prev.tracks, newTrack],
+    }));
+    setActiveTrackId(newTrack.id);
+    showToast(`Jalur ${newTrack.name} ditambahkan`, 'success');
+  };
+
+  const handleRenameTrack = (trackId: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    setScore(prev => ({
+      ...prev,
+      tracks: prev.tracks.map(t =>
+        t.id === trackId
+          ? { ...t, name: trimmed, shortName: deriveTrackShortName(trimmed, t.shortName) }
+          : t
+      ),
+    }));
+  };
+
+  const handleToggleTrackClef = (trackId: string) => {
+    setScore(prev => ({
+      ...prev,
+      tracks: prev.tracks.map(t =>
+        t.id === trackId ? { ...t, clef: t.clef === 'bass' ? 'treble' : 'bass' } : t
+      ),
+    }));
+  };
+
+  const handleDeleteTrack = (trackId: string) => {
+    if (score.tracks.length <= 1) return;
+    const targetTrack = score.tracks.find(t => t.id === trackId);
+    const remainingTracks = score.tracks.filter(t => t.id !== trackId);
+    if (!targetTrack || remainingTracks.length === 0) return;
+
+    setScore(prev => ({
+      ...prev,
+      tracks: prev.tracks.filter(t => t.id !== trackId),
+      slurTies: (prev.slurTies || []).filter(s => s.trackId !== trackId),
+    }));
+
+    if (activeTrackId === trackId) {
+      setActiveTrackId(remainingTracks[0].id);
+    }
+    if (selectedCoordinates?.trackId === trackId) {
+      setSelectedCoordinates(null);
+      setSelectedNoteIds([]);
+    }
+    showToast(`Jalur ${targetTrack.name} dihapus (Ctrl+Z untuk batal)`, 'info');
+  };
+
+  // Inline lyric edit directly on EngravingCanvas
+  const handleUpdateNoteLyric = useCallback(
+    (noteId: string, lyric: string) => {
+      const cleaned = lyric.trim();
+      setScore((prev) => ({
+        ...prev,
+        tracks: prev.tracks.map((trk) => ({
+          ...trk,
+          measures: trk.measures.map((m) => ({
+            ...m,
+            notes: m.notes.map((n) =>
+              n.id === noteId
+                ? { ...n, syllable: cleaned ? cleaned : undefined }
+                : n
+            ),
+          })),
+        })),
+      }));
+    },
+    [setScore]
+  );
+
   // Change Key Root (Do = C, G, D, etc.)
   const handleChangeKeyRoot = (newKey: PitchClass) => {
     setScore(prev => {
@@ -958,13 +1049,15 @@ export default function App() {
     compatibility: PrierCompatibilityContext | null = null
   ) => {
     handleStop();
+    const importedProjectId = createProjectId();
+    activeProjectIdRef.current = importedProjectId;
+    setActiveProjectId(importedProjectId);
     setProjectHistory((prev) => {
-      const { items, item } = upsertProjectInHistory(prev, {
+      const { items } = upsertProjectInHistory(prev, {
+        id: importedProjectId,
         score: importedScore,
         source: 'imported',
       });
-      activeProjectIdRef.current = item.id;
-      setActiveProjectId(item.id);
       return items;
     });
     setActiveFileCompatibility(compatibility);
@@ -1112,23 +1205,36 @@ export default function App() {
   const handleCreateNewProject = (options: NewProjectOptions) => {
     handleStop();
     const newScore = createScoreFromTemplate(options);
+    const newProjectId = createProjectId();
+    activeProjectIdRef.current = newProjectId;
+    setActiveProjectId(newProjectId);
     setProjectHistory((prev) => {
-      const { items, item } = upsertProjectInHistory(prev, {
+      const { items } = upsertProjectInHistory(prev, {
+        id: newProjectId,
         score: newScore,
         source: 'created',
       });
-      activeProjectIdRef.current = item.id;
-      setActiveProjectId(item.id);
       return items;
     });
+    const firstTrack = newScore.tracks[0];
+    const firstTrackId = firstTrack?.id || 'soprano';
+    const firstNote = firstTrack?.measures[0]?.notes[0];
+
     setActiveFileCompatibility(null);
     setScore(newScore);
-    setActiveTrackId(newScore.tracks[0]?.id || 'soprano');
+    setActiveTrackId(firstTrackId);
     resetEditorSelections();
+    if (firstTrack && firstNote) {
+      setSelectedCoordinates({ trackId: firstTrackId, measureIndex: 0, noteIndex: 0 });
+      setSelectedNoteIds([firstNote.id]);
+    }
     setIsNewProjectModalOpen(false);
     setHasActiveSession(true);
     setAppView('editor');
-    showToast(`Proyek baru dibuat: ${newScore.metadata.title}`, 'success');
+    showToast(
+      `Proyek baru dibuat: ${newScore.metadata.title} — tekan angka 1–7 untuk mulai mengisi not.`,
+      'success'
+    );
   };
 
   // Open project from local history
@@ -1518,12 +1624,13 @@ export default function App() {
       for (let m = trk.measures.length - 1; m >= 0; m--) {
         if (trk.measures[m].notes.length > 0) {
           const noteIdx = trk.measures[m].notes.length - 1;
+          const note = trk.measures[m].notes[noteIdx];
           setSelectedCoordinates({
             trackId: activeTrackId,
             measureIndex: m,
             noteIndex: noteIdx,
           });
-          const note = trk.measures[m].notes[noteIdx];
+          setSelectedNoteIds(note ? [note.id] : []);
           if (note && note.midiPitch > 0) {
             audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
           }
@@ -1535,12 +1642,13 @@ export default function App() {
 
     const { measureIndex, noteIndex } = selectedCoordinates;
     if (noteIndex > 0) {
+      const note = trk.measures[measureIndex].notes[noteIndex - 1];
       setSelectedCoordinates({
         trackId: activeTrackId,
         measureIndex,
         noteIndex: noteIndex - 1,
       });
-      const note = trk.measures[measureIndex].notes[noteIndex - 1];
+      setSelectedNoteIds(note ? [note.id] : []);
       if (note && note.midiPitch > 0) {
         audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
       }
@@ -1549,12 +1657,13 @@ export default function App() {
         const prevMeas = trk.measures[m];
         if (prevMeas.notes.length > 0) {
           const targetNoteIdx = prevMeas.notes.length - 1;
+          const note = prevMeas.notes[targetNoteIdx];
           setSelectedCoordinates({
             trackId: activeTrackId,
             measureIndex: m,
             noteIndex: targetNoteIdx,
           });
-          const note = prevMeas.notes[targetNoteIdx];
+          setSelectedNoteIds(note ? [note.id] : []);
           if (note && note.midiPitch > 0) {
             audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
           }
@@ -1571,12 +1680,13 @@ export default function App() {
     if (!selectedCoordinates || selectedCoordinates.trackId !== activeTrackId) {
       for (let m = 0; m < trk.measures.length; m++) {
         if (trk.measures[m].notes.length > 0) {
+          const note = trk.measures[m].notes[0];
           setSelectedCoordinates({
             trackId: activeTrackId,
             measureIndex: m,
             noteIndex: 0,
           });
-          const note = trk.measures[m].notes[0];
+          setSelectedNoteIds(note ? [note.id] : []);
           if (note && note.midiPitch > 0) {
             audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
           }
@@ -1589,12 +1699,13 @@ export default function App() {
     const { measureIndex, noteIndex } = selectedCoordinates;
     const curMeas = trk.measures[measureIndex];
     if (noteIndex + 1 < curMeas.notes.length) {
+      const note = curMeas.notes[noteIndex + 1];
       setSelectedCoordinates({
         trackId: activeTrackId,
         measureIndex,
         noteIndex: noteIndex + 1,
       });
-      const note = curMeas.notes[noteIndex + 1];
+      setSelectedNoteIds(note ? [note.id] : []);
       if (note && note.midiPitch > 0) {
         audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
       }
@@ -1602,12 +1713,13 @@ export default function App() {
       for (let m = measureIndex + 1; m < trk.measures.length; m++) {
         const nextMeas = trk.measures[m];
         if (nextMeas.notes.length > 0) {
+          const note = nextMeas.notes[0];
           setSelectedCoordinates({
             trackId: activeTrackId,
             measureIndex: m,
             noteIndex: 0,
           });
-          const note = nextMeas.notes[0];
+          setSelectedNoteIds(note ? [note.id] : []);
           if (note && note.midiPitch > 0) {
             audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
           }
@@ -1625,12 +1737,13 @@ export default function App() {
     const targetMIdx = Math.max(0, Math.min(trk.measures.length - 1, currentMIdx + delta));
     const targetMeas = trk.measures[targetMIdx];
     if (targetMeas && targetMeas.notes.length > 0) {
+      const note = targetMeas.notes[0];
       setSelectedCoordinates({
         trackId: activeTrackId,
         measureIndex: targetMIdx,
         noteIndex: 0,
       });
-      const note = targetMeas.notes[0];
+      setSelectedNoteIds(note ? [note.id] : []);
       if (note && note.midiPitch > 0) {
         audioEngine.playNotePreview(note.midiPitch, 0.25, activeTrackId as any);
       }
@@ -1733,13 +1846,10 @@ export default function App() {
         return;
       }
 
-      // Cycle vocal track 'v' or 'V'
+      // Cycle vocal track 'v' or 'V' dynamically across existing score tracks
       if ((e.key === 'v' || e.key === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        const trackOrder = ['soprano', 'alto', 'tenor', 'bass'];
-        const currentIdx = trackOrder.indexOf(activeTrackId);
-        const nextIdx = (currentIdx + 1) % trackOrder.length;
-        setActiveTrackId(trackOrder[nextIdx]);
+        setActiveTrackId(getNextTrackId(score.tracks, activeTrackId));
         return;
       }
 
@@ -2279,7 +2389,7 @@ export default function App() {
 
       {/* 4. Main Multi-Panel Workspace */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar: SATB Voice Tracks Manager & Mixer (Collapsible) */}
+        {/* Left Sidebar: Dynamic Voice Tracks Manager & Mixer (Collapsible) */}
         <SATBTrackManager
           tracks={score.tracks}
           activeTrackId={activeTrackId}
@@ -2287,6 +2397,10 @@ export default function App() {
           onToggleMute={handleToggleMute}
           onToggleSolo={handleToggleSolo}
           onChangeVolume={handleChangeVolume}
+          onAddTrack={handleAddTrack}
+          onRenameTrack={handleRenameTrack}
+          onToggleTrackClef={handleToggleTrackClef}
+          onDeleteTrack={handleDeleteTrack}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed(prev => !prev)}
         />
@@ -2308,6 +2422,7 @@ export default function App() {
                   selectedMeasureIndex={selectedMeasureIndex}
                   onSelectMeasure={handleSelectMeasure}
                   onSelectNote={handleSelectNote}
+                  onUpdateNoteLyric={handleUpdateNoteLyric}
                   currentPlaybackBeat={currentPlaybackBeat}
                   zoomLevel={zoomLevel}
                   svgRef={svgRef}
@@ -2376,7 +2491,12 @@ export default function App() {
               className="shrink-0 overflow-y-auto p-3 bg-[#F4F2EC] dark:bg-[#161619] transition-colors"
             >
               <ErrorBoundary variant="panel" panelName="Not Balok">
-                <StaffNotation score={score} activeTrackId={activeTrackId} />
+                <StaffNotation
+                  score={score}
+                  activeTrackId={activeTrackId}
+                  currentPlaybackBeat={currentPlaybackBeat}
+                  isPlaying={isPlaying}
+                />
               </ErrorBoundary>
             </div>
           )}

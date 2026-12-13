@@ -153,7 +153,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
           )}
         </div>
 
-        {/* Zone 3: Theme Toggle + Primary CTA */}
+        {/* Zone 3: Theme Toggle + Contextual Primary CTA */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -161,19 +161,21 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
             aria-pressed={isDark}
             aria-label={isDark ? 'Aktifkan Mode Terang' : 'Aktifkan Mode Gelap'}
             title={isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
-            className="p-2 rounded text-[#57534E] dark:text-[#D4D4D8] hover:text-[#18181B] dark:hover:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors"
+            className="p-2 rounded text-[#57534E] dark:text-[#D4D4D8] hover:text-[#18181B] dark:hover:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors cursor-pointer"
           >
             {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenNewProjectModal}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B] hover:bg-[#2E2D2B] dark:hover:bg-[#E4E4E7] transition-colors whitespace-nowrap shrink-0"
-          >
-            <FilePlus className="w-3.5 h-3.5" />
-            <span>Buat Proyek Baru</span>
-          </button>
+          {projects.length > 0 && (
+            <button
+              type="button"
+              onClick={onOpenNewProjectModal}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B] hover:bg-[#2E2D2B] dark:hover:bg-[#E4E4E7] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FilePlus className="w-3.5 h-3.5" />
+              <span>Buat Proyek Baru</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -226,9 +228,9 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-start">
-          {/* Left Column: Welcome, Create/Open Actions, Built-in Samples */}
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-7 items-start">
+          {/* Left Column: Welcome, Create/Open Actions, & Contextual Samples / Quick Guide */}
+          <div className="space-y-5">
             {/* Editorial Intro */}
             <section aria-labelledby="onboarding-hero-title">
               <h1
@@ -251,14 +253,14 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                 <button
                   type="button"
                   onClick={onOpenNewProjectModal}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B] hover:bg-[#2E2D2B] dark:hover:bg-[#E4E4E7] transition-colors text-left"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B] hover:bg-[#2E2D2B] dark:hover:bg-[#E4E4E7] transition-colors text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <FilePlus className="w-4 h-4 shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold leading-tight">Buat Proyek Baru</div>
                       <div className="text-[11px] opacity-80 mt-0.5 truncate">
-                        SATB, SSA, Duet, atau Solo · Nada dasar & birama
+                        SATB, SAB, SSA, TTBB, Duet, atau Solo · Nada dasar & birama
                       </div>
                     </div>
                   </div>
@@ -296,7 +298,7 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
                       <button
                         type="button"
                         onClick={onImportProjectClick}
-                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-[#D4D0C5] dark:border-[#32323A] bg-[#FAF9F6] dark:bg-[#1A1A1E] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors whitespace-nowrap"
+                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border border-[#D4D0C5] dark:border-[#32323A] bg-[#FAF9F6] dark:bg-[#1A1A1E] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <FolderOpen className="w-3.5 h-3.5" />
                         <span>Pilih Berkas Proyek</span>
@@ -307,168 +309,169 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
               </div>
             </section>
 
-            {/* Built-in Sample Scores */}
-            <section
-              aria-labelledby="sample-scores-heading"
-              className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] overflow-hidden"
-            >
-              <div className="px-4 py-3 border-b border-[#E7E4DC] dark:border-[#2C2C32] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Music2 className="w-3.5 h-3.5 text-[#1E4E79] dark:text-[#60A5FA]" />
-                  <h2
-                    id="sample-scores-heading"
-                    className="text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4D4D8]"
-                  >
-                    Partitur Contoh Bawaan
-                  </h2>
-                </div>
-                <span className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA]">
-                  {SAMPLE_ENTRIES.length} karya
-                </span>
-              </div>
-
-              <ul className="divide-y divide-[#E7E4DC] dark:divide-[#2C2C32]">
-                {SAMPLE_ENTRIES.map(({ key, score }) => (
-                  <li
-                    key={key}
-                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F4F2EC]/70 dark:hover:bg-[#202026] transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5] truncate">
-                        {score.metadata.title}
-                      </div>
-                      <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] truncate">
-                        {score.metadata.composer}
-                      </div>
-                      <div className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
-                        Do = {score.metadata.keyRoot} · {score.metadata.timeSignature.beats}/{score.metadata.timeSignature.beatType} · {score.metadata.bpm} BPM · {score.tracks.length} suara
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onSelectSampleScore(key)}
-                      aria-label={`Buka contoh ${score.metadata.title}`}
-                      className="px-2.5 py-1.5 text-xs font-medium rounded border border-[#D4D0C5] dark:border-[#32323A] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors whitespace-nowrap shrink-0"
+            {/* When user has project history, keep Built-in Sample Scores neatly tucked in the Left Column */}
+            {projects.length > 0 ? (
+              <section
+                aria-labelledby="sample-scores-heading"
+                className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] overflow-hidden"
+              >
+                <div className="px-4 py-3 border-b border-[#E7E4DC] dark:border-[#2C2C32] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Music2 className="w-3.5 h-3.5 text-[#1E4E79] dark:text-[#60A5FA]" />
+                    <h2
+                      id="sample-scores-heading"
+                      className="text-xs font-semibold uppercase tracking-wider text-[#44403C] dark:text-[#D4D4D8]"
                     >
-                      Buka
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+                      Partitur Contoh Bawaan
+                    </h2>
+                  </div>
+                  <span className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA]">
+                    {SAMPLE_ENTRIES.length} karya
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-[#E7E4DC] dark:divide-[#2C2C32]">
+                  {SAMPLE_ENTRIES.map(({ key, score }) => (
+                    <li
+                      key={key}
+                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F4F2EC]/70 dark:hover:bg-[#202026] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5] truncate">
+                          {score.metadata.title}
+                        </div>
+                        <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] truncate">
+                          {score.metadata.composer}
+                        </div>
+                        <div className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
+                          Do = {score.metadata.keyRoot} · {score.metadata.timeSignature.beats}/{score.metadata.timeSignature.beatType} · {score.metadata.bpm} BPM · {score.tracks.length} suara
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectSampleScore(key)}
+                        aria-label={`Buka contoh ${score.metadata.title}`}
+                        className="px-2.5 py-1.5 text-xs font-medium rounded border border-[#D4D0C5] dark:border-[#32323A] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Buka
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : (
+              <section
+                aria-label="Ringkasan Alur Kerja Luring"
+                className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] px-4 py-3.5 text-xs text-[#57534E] dark:text-[#A1A1AA] space-y-1.5"
+              >
+                <div className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                  Alur Kerja Cepat di Editor
+                </div>
+                <p>
+                  Tekan angka <strong className="font-mono text-[#18181B] dark:text-[#F4F4F5]">1–7</strong> untuk mengisi not, <strong className="font-mono text-[#18181B] dark:text-[#F4F4F5]">I</strong> untuk membuka Panel Inspektor, dan <strong className="font-mono text-[#18181B] dark:text-[#F4F4F5]">Spasi</strong> untuk memutar partitur secara luring.
+                </p>
+              </section>
+            )}
           </div>
 
-          {/* Right Column: Riwayat Proyek (Focal Anchor) */}
-          <section
-            aria-labelledby="project-history-heading"
-            className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] overflow-hidden flex flex-col"
-          >
-            {/* Header & Controls */}
-            <div className="px-5 py-4 border-b border-[#E7E4DC] dark:border-[#2C2C32] space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <h2
-                    id="project-history-heading"
-                    className="font-serif text-lg font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
-                  >
-                    Riwayat Proyek
-                  </h2>
-                  <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
-                    Proyek yang Anda buat, buka, atau sunting tersimpan otomatis di perangkat ini.
-                  </p>
-                </div>
-                <span className="font-mono text-xs tabular-nums text-[#57534E] dark:text-[#A1A1AA] whitespace-nowrap">
-                  {filteredProjects.length === projects.length
-                    ? `${projects.length} proyek`
-                    : `${filteredProjects.length} dari ${projects.length} proyek`}
-                </span>
-              </div>
-
-              {/* Search + Segmented Filter */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul, komposer, atau nada dasar..."
-                    aria-label="Cari riwayat proyek"
-                    className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#D4D0C5] dark:border-[#32323A] bg-white dark:bg-[#121214] text-[#18181B] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#1E4E79] dark:focus:border-[#60A5FA]"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label="Hapus kata kunci pencarian"
-                      className="p-1 absolute right-1.5 top-1/2 -translate-y-1/2 text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5]"
+          {/* Right Column: Riwayat Proyek (+ Featured Built-in Samples Grid when history is empty) */}
+          <div className="space-y-6">
+            <section
+              aria-labelledby="project-history-heading"
+              className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] overflow-hidden flex flex-col"
+            >
+              {/* Header & Controls */}
+              <div className="px-5 py-4 border-b border-[#E7E4DC] dark:border-[#2C2C32] space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <h2
+                      id="project-history-heading"
+                      className="font-serif text-lg font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                      Riwayat Proyek
+                    </h2>
+                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
+                      Proyek yang Anda buat, buka, atau sunting tersimpan otomatis di perangkat ini.
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-[#57534E] dark:text-[#A1A1AA] whitespace-nowrap">
+                    {filteredProjects.length === projects.length
+                      ? `${projects.length} proyek`
+                      : `${filteredProjects.length} dari ${projects.length} proyek`}
+                  </span>
                 </div>
 
-                <div
-                  role="group"
-                  aria-label="Filter riwayat proyek"
-                  className="inline-flex rounded border border-[#D4D0C5] dark:border-[#32323A] bg-white dark:bg-[#121214] p-0.5 shrink-0"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={filterMode === 'all'}
-                    onClick={() => setFilterMode('all')}
-                    className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
-                      filterMode === 'all'
-                        ? 'bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B]'
-                        : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5]'
-                    }`}
-                  >
-                    Semua
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={filterMode === 'pinned'}
-                    onClick={() => setFilterMode('pinned')}
-                    className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap ${
-                      filterMode === 'pinned'
-                        ? 'bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B]'
-                        : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5]'
-                    }`}
-                  >
-                    Disematkan{pinnedCount > 0 ? ` (${pinnedCount})` : ''}
-                  </button>
-                </div>
-              </div>
-            </div>
+                {/* Only render Search + Segmented Filter when there are saved projects */}
+                {projects.length > 0 && (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-[#57534E] dark:text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Cari judul, komposer, atau nada dasar..."
+                        aria-label="Cari riwayat proyek"
+                        className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#D4D0C5] dark:border-[#32323A] bg-white dark:bg-[#121214] text-[#18181B] dark:text-[#F4F4F5] placeholder:text-[#78716C] dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#1E4E79] dark:focus:border-[#60A5FA]"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          aria-label="Hapus kata kunci pencarian"
+                          className="p-1 absolute right-1.5 top-1/2 -translate-y-1/2 text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5] cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
 
-            {/* Project Rows / Empty States */}
-            {projects.length === 0 ? (
-              <div className="px-6 py-16 text-center">
-                <p className="font-serif text-base font-semibold text-[#18181B] dark:text-[#F4F4F5]">
-                  Belum ada riwayat proyek tersimpan
-                </p>
-                <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] max-w-md mx-auto mt-1.5 leading-relaxed">
-                  Buat proyek partitur baru atau buka berkas .prier / MusicXML dari perangkat Anda. Setiap perubahan yang disunting akan tercatat otomatis di daftar ini.
-                </p>
-                <div className="mt-5 flex items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenNewProjectModal}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B] hover:bg-[#2E2D2B] dark:hover:bg-[#E4E4E7] transition-colors"
-                  >
-                    <FilePlus className="w-3.5 h-3.5" />
-                    <span>Buat Proyek Pertama</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onImportProjectClick}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded border border-[#D4D0C5] dark:border-[#32323A] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors"
-                  >
-                    <FolderOpen className="w-3.5 h-3.5" />
-                    <span>Buka Berkas</span>
-                  </button>
-                </div>
+                    <div
+                      role="group"
+                      aria-label="Filter riwayat proyek"
+                      className="inline-flex rounded border border-[#D4D0C5] dark:border-[#32323A] bg-white dark:bg-[#121214] p-0.5 shrink-0"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={filterMode === 'all'}
+                        onClick={() => setFilterMode('all')}
+                        className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                          filterMode === 'all'
+                            ? 'bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B]'
+                            : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5]'
+                        }`}
+                      >
+                        Semua
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={filterMode === 'pinned'}
+                        onClick={() => setFilterMode('pinned')}
+                        className={`px-3 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
+                          filterMode === 'pinned'
+                            ? 'bg-[#18181B] dark:bg-[#F4F4F5] text-[#FAF9F6] dark:text-[#18181B]'
+                            : 'text-[#57534E] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#F4F4F5]'
+                        }`}
+                      >
+                        Disematkan{pinnedCount > 0 ? ` (${pinnedCount})` : ''}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* Project Rows / Empty States */}
+              {projects.length === 0 ? (
+                <div className="px-5 py-6 text-left flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                      Belum ada riwayat proyek tersimpan
+                    </p>
+                    <p className="text-xs text-[#57534E] dark:text-[#A1A1AA] mt-1 leading-relaxed">
+                      Setiap partitur yang Anda buat atau impor akan otomatis tercatat di sini untuk dibuka kembali dengan satu klik.
+                    </p>
+                  </div>
+                </div>
             ) : filteredProjects.length === 0 ? (
               <div className="px-6 py-14 text-center">
                 <p className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5]">
@@ -612,6 +615,64 @@ export const OnboardingHub: React.FC<OnboardingHubProps> = ({
               </ul>
             )}
           </section>
+
+          {/* When history is empty, showcase Built-in Samples prominently in a crisp 2-column grid above the fold */}
+          {projects.length === 0 && (
+            <section
+              aria-labelledby="sample-scores-heading"
+              className="rounded-lg border border-[#DCD9D0] dark:border-[#2C2C32] bg-[#FAF9F6] dark:bg-[#1A1A1E] overflow-hidden"
+            >
+              <div className="px-5 py-3.5 border-b border-[#E7E4DC] dark:border-[#2C2C32] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Music2 className="w-4 h-4 text-[#1E4E79] dark:text-[#60A5FA]" />
+                  <div>
+                    <h2
+                      id="sample-scores-heading"
+                      className="font-serif text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
+                    >
+                      Partitur Contoh Bawaan
+                    </h2>
+                    <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                      Buka langsung untuk mencoba tata letak SATB, lirik otomatis, dan pemutaran vokal.
+                    </p>
+                  </div>
+                </div>
+                <span className="font-mono text-xs tabular-nums text-[#57534E] dark:text-[#A1A1AA] shrink-0">
+                  {SAMPLE_ENTRIES.length} karya
+                </span>
+              </div>
+
+              <ul className="p-4 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {SAMPLE_ENTRIES.map(({ key, score }) => (
+                  <li
+                    key={key}
+                    className="rounded-md border border-[#E7E4DC] dark:border-[#2C2C32] bg-white dark:bg-[#141418] px-4 py-3 flex items-center justify-between gap-3 hover:border-[#C8C3B8] dark:hover:border-[#3F3F48] hover:bg-[#FAF9F6] dark:hover:bg-[#1C1C22] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5] truncate">
+                        {score.metadata.title}
+                      </div>
+                      <div className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] truncate">
+                        {score.metadata.composer}
+                      </div>
+                      <div className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
+                        Do = {score.metadata.keyRoot} · {score.metadata.timeSignature.beats}/{score.metadata.timeSignature.beatType} · {score.metadata.bpm} BPM · {score.tracks.length} suara
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectSampleScore(key)}
+                      aria-label={`Buka contoh ${score.metadata.title}`}
+                      className="px-3 py-1.5 text-xs font-medium rounded border border-[#D4D0C5] dark:border-[#32323A] bg-[#FAF9F6] dark:bg-[#1A1A1E] text-[#18181B] dark:text-[#F4F4F5] hover:bg-[#ECEAE3] dark:hover:bg-[#27272D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Buka
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          </div>
         </div>
       </main>
     </div>

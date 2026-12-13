@@ -6,7 +6,7 @@ export const PROJECT_HISTORY_STORAGE_KEY = 'harmoninot_project_history_v1';
 export const MAX_HISTORY_PROJECTS = 24;
 
 export type ProjectSource = 'created' | 'imported' | 'sample' | 'duplicated';
-export type EnsembleTemplateId = 'satb' | 'ssa' | 'duet-sa' | 'solo';
+export type EnsembleTemplateId = 'satb' | 'sab' | 'ssa' | 'ttbb' | 'duet-sa' | 'solo';
 export type ProjectFilterMode = 'all' | 'pinned';
 
 export interface NewProjectOptions {
@@ -22,6 +22,7 @@ export interface NewProjectOptions {
   };
   bpm: number;
   measureCount: number;
+  pickupBeats?: number;
 }
 
 export interface ProjectHistoryItem {
@@ -50,11 +51,25 @@ export const ENSEMBLE_TEMPLATES: EnsembleTemplateInfo[] = [
     voiceCount: 4,
   },
   {
+    id: 'sab',
+    label: 'Paduan Suara SAB',
+    shortLabel: 'SAB',
+    description: 'Sopran, Alto, Bas',
+    voiceCount: 3,
+  },
+  {
     id: 'ssa',
     label: 'Koor Wanita / Anak SSA',
     shortLabel: 'SSA',
     description: 'Sopran 1, Sopran 2, Alto',
     voiceCount: 3,
+  },
+  {
+    id: 'ttbb',
+    label: 'Koor Pria TTBB',
+    shortLabel: 'TTBB',
+    description: 'Tenor 1, Tenor 2, Bariton, Bas',
+    voiceCount: 4,
   },
   {
     id: 'duet-sa',
@@ -90,10 +105,21 @@ const TEMPLATE_TRACKS: Record<EnsembleTemplateId, VoiceTrackBlueprint[]> = {
     { id: 'tenor', name: 'Tenor', shortName: 'T', clef: 'treble', color: '#B45309', volume: 0.84, starterNumeral: 3, starterOctave: -1 },
     { id: 'bass', name: 'Bas', shortName: 'B', clef: 'bass', color: '#0F766E', volume: 0.9, starterNumeral: 1, starterOctave: -1 },
   ],
+  sab: [
+    { id: 'soprano', name: 'Sopran', shortName: 'S', clef: 'treble', color: '#1E4E79', volume: 0.92, starterNumeral: 1, starterOctave: 0 },
+    { id: 'alto', name: 'Alto', shortName: 'A', clef: 'treble', color: '#6D28D9', volume: 0.85, starterNumeral: 3, starterOctave: 0 },
+    { id: 'bass', name: 'Bas', shortName: 'B', clef: 'bass', color: '#0F766E', volume: 0.9, starterNumeral: 1, starterOctave: -1 },
+  ],
   ssa: [
     { id: 'soprano1', name: 'Sopran 1', shortName: 'S1', clef: 'treble', color: '#1E4E79', volume: 0.92, starterNumeral: 1, starterOctave: 0 },
     { id: 'soprano2', name: 'Sopran 2', shortName: 'S2', clef: 'treble', color: '#2563EB', volume: 0.86, starterNumeral: 3, starterOctave: 0 },
     { id: 'alto', name: 'Alto', shortName: 'A', clef: 'treble', color: '#6D28D9', volume: 0.84, starterNumeral: 5, starterOctave: -1 },
+  ],
+  ttbb: [
+    { id: 'tenor1', name: 'Tenor 1', shortName: 'T1', clef: 'treble', color: '#B45309', volume: 0.92, starterNumeral: 5, starterOctave: -1 },
+    { id: 'tenor2', name: 'Tenor 2', shortName: 'T2', clef: 'treble', color: '#D97706', volume: 0.86, starterNumeral: 3, starterOctave: -1 },
+    { id: 'baritone', name: 'Bariton', shortName: 'Br', clef: 'bass', color: '#0369A1', volume: 0.86, starterNumeral: 1, starterOctave: -1 },
+    { id: 'bass', name: 'Bas', shortName: 'B', clef: 'bass', color: '#0F766E', volume: 0.9, starterNumeral: 1, starterOctave: -2 },
   ],
   'duet-sa': [
     { id: 'soprano', name: 'Sopran', shortName: 'S', clef: 'treble', color: '#1E4E79', volume: 0.92, starterNumeral: 1, starterOctave: 0 },
@@ -109,7 +135,7 @@ function clampInt(value: number, min: number, max: number, fallback: number): nu
   return Math.max(min, Math.min(max, Math.round(value)));
 }
 
-function createProjectId(): string {
+export function createProjectId(): string {
   return `proj_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -123,25 +149,63 @@ function buildTemplateMeasures(
   beats: number,
   beatType: number,
   keyRoot: PitchClass,
-  keyMode: 'major' | 'minor'
+  keyMode: 'major' | 'minor',
+  pickupBeats = 0
 ): Measure[] {
   const beatDuration = 4 / beatType;
   const measures: Measure[] = [];
+  const safePickupBeats = clampInt(pickupBeats, 0, Math.max(0, beats - 1), 0);
+
+  const starterNumeral: 1 | 3 | 5 | 6 =
+    keyMode === 'minor' && blueprint.starterNumeral === 1
+      ? 6
+      : blueprint.starterNumeral;
+  const starterOctave =
+    keyMode === 'minor' && blueprint.starterNumeral === 1
+      ? blueprint.starterOctave - 1
+      : blueprint.starterOctave;
+
+  if (safePickupBeats > 0) {
+    const pickupNotes: NoteItem[] = [];
+    for (let bIdx = 0; bIdx < safePickupBeats; bIdx++) {
+      const offset = Number((bIdx * beatDuration).toFixed(4));
+      if (bIdx === 0) {
+        pickupNotes.push({
+          id: `${blueprint.id}_m0_b${bIdx + 1}`,
+          numeral: starterNumeral,
+          octave: starterOctave,
+          accidental: 'natural',
+          duration: beatDuration,
+          offset,
+          midiPitch: notAngkaToMidi(starterNumeral, starterOctave, 'natural', keyRoot),
+        });
+      } else {
+        pickupNotes.push({
+          id: `${blueprint.id}_m0_b${bIdx + 1}`,
+          numeral: 0,
+          octave: 0,
+          accidental: 'natural',
+          duration: beatDuration,
+          offset,
+          midiPitch: 0,
+        });
+      }
+    }
+    measures.push({
+      id: `${blueprint.id}_m0`,
+      measureNumber: 0,
+      isPickup: true,
+      barlineType: 'single',
+      notes: pickupNotes,
+    });
+  }
 
   for (let mIdx = 0; mIdx < measureCount; mIdx++) {
     const notes: NoteItem[] = [];
     for (let bIdx = 0; bIdx < beats; bIdx++) {
       const offset = Number((bIdx * beatDuration).toFixed(4));
-      const isStarterBeat = mIdx === 0 && bIdx === 0;
+      const isStarterBeat = safePickupBeats === 0 && mIdx === 0 && bIdx === 0;
       if (isStarterBeat) {
-        const starterNumeral: 1 | 3 | 5 | 6 =
-          keyMode === 'minor' && blueprint.starterNumeral === 1
-            ? 6
-            : blueprint.starterNumeral;
-        const starterOctave =
-          keyMode === 'minor' && blueprint.starterNumeral === 1
-            ? blueprint.starterOctave - 1
-            : blueprint.starterOctave;
         notes.push({
           id: `${blueprint.id}_m${mIdx + 1}_b${bIdx + 1}`,
           numeral: starterNumeral,
@@ -185,6 +249,7 @@ export function createScoreFromTemplate(options: NewProjectOptions): ScoreData {
     : 4;
   const bpm = clampInt(options.bpm, 40, 240, 96);
   const measureCount = clampInt(options.measureCount, 1, 32, 8);
+  const pickupBeats = clampInt(options.pickupBeats ?? 0, 0, Math.max(0, beats - 1), 0);
   const blueprints = TEMPLATE_TRACKS[options.template] || TEMPLATE_TRACKS.satb;
   const templateInfo = ENSEMBLE_TEMPLATES.find((t) => t.id === options.template) || ENSEMBLE_TEMPLATES[0];
 
@@ -197,7 +262,15 @@ export function createScoreFromTemplate(options: NewProjectOptions): ScoreData {
     volume: bp.volume,
     muted: false,
     solo: false,
-    measures: buildTemplateMeasures(bp, measureCount, beats, beatType, options.keyRoot, options.keyMode),
+    measures: buildTemplateMeasures(
+      bp,
+      measureCount,
+      beats,
+      beatType,
+      options.keyRoot,
+      options.keyMode,
+      pickupBeats
+    ),
   }));
 
   return {

@@ -44,6 +44,7 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
   const [timeSignatureKey, setTimeSignatureKey] = useState('4/4');
   const [bpm, setBpm] = useState(96);
   const [measureCount, setMeasureCount] = useState(8);
+  const [pickupBeats, setPickupBeats] = useState(0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -61,6 +62,9 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
   const selectedTs =
     TIME_SIGNATURES.find((ts) => ts.label === timeSignatureKey) || TIME_SIGNATURES[0];
   const safeBpm = Number.isFinite(bpm) ? Math.max(40, Math.min(240, Math.round(bpm))) : 96;
+  const maxPickupBeats = Math.min(3, Math.max(1, selectedTs.beats - 1));
+  const effectivePickupBeats = Math.min(pickupBeats, maxPickupBeats);
+  const pickupOptions = Array.from({ length: maxPickupBeats + 1 }, (_, i) => i);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +77,7 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
       timeSignature: { beats: selectedTs.beats, beatType: selectedTs.beatType },
       bpm: safeBpm,
       measureCount,
+      pickupBeats: effectivePickupBeats,
     });
   };
 
@@ -163,7 +168,7 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
             <div
               role="radiogroup"
               aria-labelledby="new-project-template-label"
-              className="grid grid-cols-2 gap-2.5"
+              className="grid grid-cols-2 sm:grid-cols-3 gap-2"
             >
               {ENSEMBLE_TEMPLATES.map((item) => {
                 const isSelected = template === item.id;
@@ -174,21 +179,21 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
                     role="radio"
                     aria-checked={isSelected}
                     onClick={() => setTemplate(item.id)}
-                    className={`text-left px-3.5 py-2.5 rounded border transition-colors ${
+                    className={`text-left px-3 py-2 rounded border transition-colors cursor-pointer ${
                       isSelected
                         ? 'border-[#1E4E79] dark:border-[#60A5FA] bg-[#EDF3F8] dark:bg-[#1E293B]'
                         : 'border-[#DCD9D0] dark:border-[#2E2E36] bg-white dark:bg-[#121214] hover:border-[#A8A29E] dark:hover:border-[#52525B]'
                     }`}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                    <div className="flex items-baseline justify-between gap-1.5">
+                      <span className="text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5] truncate">
                         {item.label}
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA] shrink-0">
-                        {item.voiceCount} suara
+                      <span className="font-mono text-[10px] tabular-nums text-[#57534E] dark:text-[#A1A1AA] shrink-0">
+                        {item.voiceCount}v
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] mt-0.5">
+                    <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA] mt-0.5 truncate">
                       {item.description}
                     </p>
                   </button>
@@ -278,43 +283,85 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
             </div>
           </div>
 
-          {/* Measure count */}
-          <div className="flex items-center justify-between gap-4 pt-1">
-            <div>
-              <span
-                id="new-project-measures-label"
-                className="block text-xs font-semibold text-[#44403C] dark:text-[#D4D4D8]"
+          {/* Measure count & Anacrusis (Birama Gantung) */}
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <span
+                  id="new-project-measures-label"
+                  className="block text-xs font-semibold text-[#44403C] dark:text-[#D4D4D8]"
+                >
+                  Jumlah Birama Awal
+                </span>
+                <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                  Birama dapat ditambah atau dihapus kapan saja di editor.
+                </span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-labelledby="new-project-measures-label"
+                className="flex items-center gap-1.5 shrink-0"
               >
-                Jumlah Birama Awal
-              </span>
-              <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                Birama dapat ditambah atau dihapus kapan saja di editor.
-              </span>
+                {MEASURE_PRESETS.map((count) => {
+                  const isSelected = measureCount === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setMeasureCount(count)}
+                      className={`px-3 py-1.5 text-xs font-mono tabular-nums rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        isSelected
+                          ? 'border-[#1E4E79] dark:border-[#60A5FA] bg-[#1E4E79] dark:bg-[#2563EB] text-white font-semibold'
+                          : 'border-[#DCD9D0] dark:border-[#2E2E36] bg-white dark:bg-[#121214] text-[#44403C] dark:text-[#D4D4D8] hover:border-[#A8A29E] dark:hover:border-[#52525B]'
+                      }`}
+                    >
+                      {count} birama
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div
-              role="radiogroup"
-              aria-labelledby="new-project-measures-label"
-              className="flex items-center gap-1.5 shrink-0"
-            >
-              {MEASURE_PRESETS.map((count) => {
-                const isSelected = measureCount === count;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => setMeasureCount(count)}
-                    className={`px-3 py-1.5 text-xs font-mono tabular-nums rounded border transition-colors whitespace-nowrap shrink-0 ${
-                      isSelected
-                        ? 'border-[#1E4E79] dark:border-[#60A5FA] bg-[#1E4E79] dark:bg-[#2563EB] text-white font-semibold'
-                        : 'border-[#DCD9D0] dark:border-[#2E2E36] bg-white dark:bg-[#121214] text-[#44403C] dark:text-[#D4D4D8] hover:border-[#A8A29E] dark:hover:border-[#52525B]'
-                    }`}
-                  >
-                    {count} birama
-                  </button>
-                );
-              })}
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <span
+                  id="new-project-pickup-label"
+                  className="block text-xs font-semibold text-[#44403C] dark:text-[#D4D4D8]"
+                >
+                  Birama Gantung (Anacrusis)
+                </span>
+                <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                  Ketukan pembuka tak penuh sebelum Birama 1 (lazim pada himne & koor).
+                </span>
+              </div>
+              <div
+                role="radiogroup"
+                aria-labelledby="new-project-pickup-label"
+                className="flex items-center gap-1.5 shrink-0"
+              >
+                {pickupOptions.map((beatsOpt) => {
+                  const isSelected = effectivePickupBeats === beatsOpt;
+                  const label = beatsOpt === 0 ? 'Tidak ada' : `${beatsOpt} ketuk`;
+                  return (
+                    <button
+                      key={`pickup_${beatsOpt}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setPickupBeats(beatsOpt)}
+                      className={`px-2.5 py-1.5 text-xs font-mono tabular-nums rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        isSelected
+                          ? 'border-[#1E4E79] dark:border-[#60A5FA] bg-[#1E4E79] dark:bg-[#2563EB] text-white font-semibold'
+                          : 'border-[#DCD9D0] dark:border-[#2E2E36] bg-white dark:bg-[#121214] text-[#44403C] dark:text-[#D4D4D8] hover:border-[#A8A29E] dark:hover:border-[#52525B]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -325,6 +372,7 @@ const NewProjectModalContent: React.FC<Omit<NewProjectModalProps, 'isOpen'>> = (
               className="font-mono text-[11px] tabular-nums text-[#57534E] dark:text-[#A1A1AA]"
             >
               Do = {keyRoot} {keyMode === 'minor' ? 'Minor' : 'Mayor'} · {selectedTs.label} · {safeBpm} BPM · {selectedTemplate.voiceCount} suara · {measureCount} birama
+              {effectivePickupBeats > 0 ? ` + Anacrusis ${effectivePickupBeats} ketuk` : ''}
             </p>
 
             <div className="flex items-center justify-end gap-2 shrink-0">

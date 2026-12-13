@@ -4,6 +4,7 @@ import {
   getVowelFormants,
   PhonemeAnalysis,
 } from './phonemeEngine';
+import { getMeasureBeatSpan } from './staffNotationUtils';
 
 export interface LoadedHumanVocalStem {
   trackId: string; // 'mix' or specific SATB trackId
@@ -438,7 +439,7 @@ class AudioPlaybackEngine {
     score.tracks.forEach((track) => {
       let bCount = 0;
       track.measures.forEach((m) => {
-        const mBeats = m.timeSignature?.beats || beatsPerMeasure;
+        const mBeats = getMeasureBeatSpan(m, beatsPerMeasure);
         bCount += mBeats;
       });
       if (bCount > maxBeats) maxBeats = bCount;
@@ -525,7 +526,7 @@ class AudioPlaybackEngine {
         let measureOffsetBeat = 0;
 
         track.measures.forEach((measure) => {
-          const mBeats = measure.timeSignature?.beats || beatsPerMeasure;
+          const mBeats = getMeasureBeatSpan(measure, beatsPerMeasure);
 
           measure.notes.forEach((note) => {
             if (note.numeral === 0 || note.isExtensionDot || note.midiPitch <= 0) return;

@@ -101,6 +101,7 @@ export interface Measure {
   measureNumber: number;
   notes: NoteItem[];
   barlineType: BarlineType;
+  isPickup?: boolean;
   timeSignature?: {
     beats: number;
     beatType: number;

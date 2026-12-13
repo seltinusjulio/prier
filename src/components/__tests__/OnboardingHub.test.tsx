@@ -248,4 +248,78 @@ describe('OnboardingHub & NewProjectModal end-to-end workflows', () => {
     expect(container.querySelector('[data-slur-segment="outgoing"]')).toBeTruthy();
     expect(container.querySelector('[data-slur-segment="incoming"]')).toBeTruthy();
   });
+
+  it('declutters empty OnboardingHub, auto-selects beat 1 on new SSA project, and supports dynamic track editing', () => {
+    render(<App />);
+
+    // Empty Onboarding Hub: single primary CTA and no empty search/filter controls
+    expect(screen.getAllByRole('button', { name: /Buat Proyek Baru/i })).toHaveLength(1);
+    expect(screen.queryByLabelText('Cari riwayat proyek')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Filter riwayat proyek' })).toBeNull();
+
+    // Create an SSA project
+    fireEvent.click(screen.getByRole('button', { name: /Buat Proyek Baru/i }));
+    const dialog = screen.getByRole('dialog', { name: /Buat Proyek Partitur Baru/i });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Koor Wanita \/ Anak SSA/i }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Buat & Buka Editor/i }));
+
+    // Dynamic left sidebar reflects SSA ensemble
+    expect(screen.getByText('Koor Wanita / Anak (SSA)')).toBeInTheDocument();
+    expect(screen.getByText('3 Jalur Suara')).toBeInTheDocument();
+
+    // Beat 1 is auto-selected so pressing '5' immediately writes a note (numeral 5) without an extra click
+    fireEvent.keyDown(window, { key: '5' });
+    expect(screen.getAllByText('5').length).toBeGreaterThan(0);
+
+    // Add a Bas track via + Tambah Jalur
+    fireEvent.click(screen.getByRole('button', { name: /Tambah Jalur/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bas' }));
+    expect(screen.getByText('4 Jalur Suara')).toBeInTheDocument();
+
+    // Rename the newly added Bas track
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah nama jalur Bas' }));
+    const renameInput = screen.getByLabelText('Nama jalur Bas');
+    fireEvent.change(renameInput, { target: { value: 'Bas Koor' } });
+    fireEvent.keyDown(renameInput, { key: 'Enter' });
+    expect(screen.getAllByText('Bas Koor').length).toBeGreaterThan(0);
+
+    // Delete Bas Koor -> returns to 3 tracks
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus jalur Bas Koor' }));
+    expect(screen.getByText('3 Jalur Suara')).toBeInTheDocument();
+    expect(screen.queryAllByText('Bas Koor')).toHaveLength(0);
+  });
+
+  it('creates a TTBB project with 1-beat anacrusis, edits lyrics inline on canvas, and syncs Staff Notation view', () => {
+    const { container } = render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Buat Proyek Baru/i }));
+    const dialog = screen.getByRole('dialog', { name: /Buat Proyek Partitur Baru/i });
+
+    fireEvent.change(within(dialog).getByLabelText(/Judul Partitur/i), {
+      target: { value: 'Hymne Pria' },
+    });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Koor Pria TTBB/i }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: '1 ketuk' }));
+    expect(within(dialog).getByText(/\+ Anacrusis 1 ketuk/i)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /Buat & Buka Editor/i }));
+
+    // Dynamic TTBB header and An. pickup measure rendered
+    expect(screen.getByText('Koor Pria (TTBB)')).toBeInTheDocument();
+    expect(screen.getByText('4 Jalur Suara')).toBeInTheDocument();
+    expect(container.querySelector('[data-pickup-measure="true"]')?.textContent).toBe('An.');
+
+    // Double-click first note on canvas to edit lyric inline
+    const firstNoteGroup = container.querySelector('[data-note-id="tenor1_m0_b1"]')!;
+    fireEvent.doubleClick(firstNoteGroup);
+    const lyricInput = screen.getByLabelText(/Sunting lirik Tenor 1/i);
+    fireEvent.change(lyricInput, { target: { value: 'Ber-' } });
+    fireEvent.keyDown(lyricInput, { key: 'Enter' });
+    expect(screen.getByText('Ber')).toBeInTheDocument();
+
+    // Switch to + Not Balok view -> StaffNotation renders pickup An. and Tenor 1
+    fireEvent.click(screen.getByRole('button', { name: /\+ Not Balok/i }));
+    expect(screen.getByText(/Partitur Not Balok/i)).toBeInTheDocument();
+    expect(screen.getAllByText('An.').length).toBeGreaterThanOrEqual(2);
+  });
 });

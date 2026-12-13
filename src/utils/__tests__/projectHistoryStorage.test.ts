@@ -100,6 +100,44 @@ describe('projectHistoryStorage', () => {
       expect(solo.metadata.timeSignature.beatType).toBe(4);
       expect(solo.metadata.bpm).toBe(96);
     });
+
+    it('supports SAB and TTBB templates and optional anacrusis (pickupBeats) measure generation', () => {
+      const sab = createScoreFromTemplate({
+        title: 'Madah Pagi',
+        template: 'sab',
+        keyRoot: 'F',
+        keyMode: 'major',
+        timeSignature: { beats: 4, beatType: 4 },
+        bpm: 92,
+        measureCount: 4,
+      });
+      expect(sab.tracks.map((t) => t.shortName)).toEqual(['S', 'A', 'B']);
+      expect(sab.tracks[2].clef).toBe('bass');
+
+      const ttbb = createScoreFromTemplate({
+        title: 'Hymne Pria',
+        template: 'ttbb',
+        keyRoot: 'C',
+        keyMode: 'major',
+        timeSignature: { beats: 3, beatType: 4 },
+        bpm: 84,
+        measureCount: 4,
+        pickupBeats: 1,
+      });
+      expect(ttbb.tracks.map((t) => t.shortName)).toEqual(['T1', 'T2', 'Br', 'B']);
+      expect(ttbb.tracks[0].clef).toBe('treble');
+      expect(ttbb.tracks[2].clef).toBe('bass');
+      expect(ttbb.tracks[3].clef).toBe('bass');
+      // 1 pickup measure (m0) + 4 regular measures = 5 total measures
+      expect(ttbb.tracks[0].measures).toHaveLength(5);
+      expect(ttbb.tracks[0].measures[0].isPickup).toBe(true);
+      expect(ttbb.tracks[0].measures[0].measureNumber).toBe(0);
+      expect(ttbb.tracks[0].measures[0].notes).toHaveLength(1);
+      expect(ttbb.tracks[0].measures[0].notes[0].numeral).toBe(5);
+      // Measure 1 follows cleanly with full 3 beats
+      expect(ttbb.tracks[0].measures[1].measureNumber).toBe(1);
+      expect(ttbb.tracks[0].measures[1].notes).toHaveLength(3);
+    });
   });
 
   describe('persistence, sorting, pinning, duplicating, deleting, and quota fallback', () => {

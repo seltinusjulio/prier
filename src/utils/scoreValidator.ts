@@ -131,11 +131,16 @@ function sanitizeMeasure(raw: unknown, keyRoot: PitchClass, trackId: string, mId
       ? obj.rehearsalMark.trim()
       : undefined;
 
+  const isPickup = Boolean(obj.isPickup);
+
   return {
     id: asString(obj.id, `${trackId}_m${mIdx + 1}`) || `${trackId}_m${mIdx + 1}`,
-    measureNumber: Math.max(1, Math.round(clampNumber(obj.measureNumber, 1, 999, mIdx + 1))),
+    measureNumber: isPickup
+      ? 0
+      : Math.max(1, Math.round(clampNumber(obj.measureNumber, 1, 999, mIdx + 1))),
     barlineType,
     notes,
+    ...(isPickup ? { isPickup: true } : {}),
     ...(measureTimeSignature ? { timeSignature: measureTimeSignature } : {}),
     ...(rehearsalMark ? { rehearsalMark } : {}),
   };

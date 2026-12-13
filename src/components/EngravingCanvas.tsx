@@ -1,8 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ScoreData, NoteItem, ChordItem, SlurTieArticulation } from '../types/music';
 import { formatHeaderSignature } from '../utils/musicTheory';
 import { resolveScoreAesthetics } from '../utils/typographyConfig';
 import { computeSmartScoreLayout } from '../utils/smartLayoutEngine';
+import {
+  computeStaffPlayheadPosition,
+  findAdjacentLyricNote,
+} from '../utils/staffNotationUtils';
 import {
   computePmlBeamGroups,
   computeBeamPrimaryY,
@@ -70,6 +74,65 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
     initialEndX: number;
   } | null>(null);
 
+  // Inline lyric editing state (activated via double-clicking a note on canvas)
+  const [editingLyric, setEditingLyric] = useState<{
+    trackId: string;
+    measureIndex: number;
+    noteIndex: number;
+    noteId: string;
+    value: string;
+  } | null>(null);
+  const skipLyricBlurRef = useRef(false);
+
+  const startInlineLyricEdit = (
+    trackId: string,
+    measureIndex: number,
+    noteIndex: number,
+    note: NoteItem
+  ) => {
+    if (!onUpdateNoteLyric || note.isExtensionDot) return;
+    onSelectNote(trackId, measureIndex, noteIndex, note, false);
+    setEditingLyric({
+      trackId,
+      measureIndex,
+      noteIndex,
+      noteId: note.id,
+      value: note.syllable || '',
+    });
+  };
+
+  const commitInlineLyric = (advanceDirection?: 1 | -1) => {
+    if (!editingLyric) return;
+    const { trackId, noteId, value } = editingLyric;
+    onUpdateNoteLyric?.(noteId, value.trim());
+
+    if (advanceDirection) {
+      const trk = tracks.find((t) => t.id === trackId);
+      const nextTarget = trk
+        ? findAdjacentLyricNote(trk.measures, noteId, advanceDirection)
+        : null;
+      if (nextTarget) {
+        onSelectNote(
+          trackId,
+          nextTarget.measureIndex,
+          nextTarget.noteIndex,
+          nextTarget.note,
+          false
+        );
+        setEditingLyric({
+          trackId,
+          measureIndex: nextTarget.measureIndex,
+          noteIndex: nextTarget.noteIndex,
+          noteId: nextTarget.note.id,
+          value: nextTarget.note.syllable || '',
+        });
+        return;
+      }
+    }
+
+    setEditingLyric(null);
+  };
+
   // Optical metrics, colors, and typography resolved for the active score
   const aesthetics = useMemo(() => resolveScoreAesthetics(metadata), [metadata]);
   const fontConfig = useMemo(() => ({
@@ -99,9 +162,11 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
   const systemHeight = chordLaneHeight + (tracks.length * trackHeight) + 24;
   const totalHeight = headerHeight + (numSystems * (systemHeight + systemGap)) + 80;
 
-  // Active measure index from current beat
+  // Active measure index from current beat (respecting pickup/anacrusis measures)
   const beatsPerMeasure = metadata.timeSignature.beats || 4;
-  const activeMeasureIndex = Math.floor(currentPlaybackBeat / beatsPerMeasure);
+  const activeMeasureIndex =
+    computeStaffPlayheadPosition(tracks[0]?.measures || [], beatsPerMeasure, currentPlaybackBeat)
+      ?.measureIndex ?? Math.floor(currentPlaybackBeat / beatsPerMeasure);
 
   // Smart Layout Engine computation for note/chord/measure positioning
   const smartLayout = useMemo(() => computeSmartScoreLayout({
@@ -508,7 +573,7 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
                                 <rect
                                   x={measureX + 4}
                                   y={systemStartY + chordLaneHeight - 16}
-                                  width={measure.measureNumber > 9 ? 28 : 22}
+                                  width={measure.isPickup || measure.measureNumber === 0 ? 24 : measure.measureNumber > 9 ? 28 : 22}
                                   height={15}
                                   rx="2"
                                   fill={selectedMeasureIndex === mIdx ? '#1E4E79' : 'transparent'}
@@ -518,12 +583,17 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
                                   x={measureX + 8}
                                   y={systemStartY + chordLaneHeight - 5}
                                   textAnchor="start"
-                                  style={{ fontFamily: fontConfig.numeralFont, fontVariantNumeric: 'tabular-nums' }}
+                                  data-pickup-measure={measure.isPickup || measure.measureNumber === 0 ? 'true' : undefined}
+                                  style={{
+                                    fontFamily: fontConfig.numeralFont,
+                                    fontVariantNumeric: 'tabular-nums',
+                                    fontStyle: measure.isPickup || measure.measureNumber === 0 ? 'italic' : 'normal',
+                                  }}
                                   fill={selectedMeasureIndex === mIdx ? '#FFFFFF' : '#78716C'}
                                   className="font-bold text-[11px] group-hover/meas-hdr:fill-[#1E4E79] transition-colors"
                                   fontSize="11"
                                 >
-                                  {measure.measureNumber}
+                                  {measure.isPickup || measure.measureNumber === 0 ? 'An.' : measure.measureNumber}
                                 </text>
                               </g>
 
@@ -618,10 +688,15 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
                             return (
                               <g
                                 key={note.id}
+                                data-note-id={note.id}
                                 className="cursor-pointer group"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   onSelectNote(track.id, mIdx, nIdx, note, e.shiftKey);
+                                }}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
+                                  startInlineLyricEdit(track.id, mIdx, nIdx, note);
                                 }}
                               >
                                 {/* Note selection highlight */}
@@ -776,22 +851,72 @@ export const EngravingCanvas: React.FC<EngravingCanvasProps> = ({
                                   />
                                 )}
 
-                                {/* LYRIC SYLLABLE (trailing hyphen stripped and centered separately) */}
-                                {formattedSyllable.displayText && (
-                                  <text
-                                    x={noteX}
-                                    y={noteY + aesthetics.metrics.lyricOffsetY}
-                                    textAnchor="middle"
-                                    style={{
-                                      fontFamily: aesthetics.fonts.lyricFont,
-                                      fontWeight: 500,
-                                      fill: fontConfig.textColor,
-                                    }}
-                                    fontSize="13"
-                                    className="select-text"
+                                {/* LYRIC SYLLABLE OR INLINE LYRIC EDITOR */}
+                                {editingLyric?.noteId === note.id ? (
+                                  <foreignObject
+                                    x={noteX - 38}
+                                    y={noteY + aesthetics.metrics.lyricOffsetY - 14}
+                                    width={76}
+                                    height={24}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onDoubleClick={(e) => e.stopPropagation()}
                                   >
-                                    {formattedSyllable.displayText}
-                                  </text>
+                                    <input
+                                      type="text"
+                                      aria-label={`Sunting lirik ${track.name}`}
+                                      value={editingLyric.value}
+                                      autoFocus
+                                      maxLength={24}
+                                      placeholder="lirik..."
+                                      onChange={(e) =>
+                                        setEditingLyric((prev) =>
+                                          prev ? { ...prev, value: e.target.value } : null
+                                        )
+                                      }
+                                      onBlur={() => {
+                                        if (skipLyricBlurRef.current) {
+                                          skipLyricBlurRef.current = false;
+                                          return;
+                                        }
+                                        commitInlineLyric();
+                                      }}
+                                      onKeyDown={(e) => {
+                                        e.stopPropagation();
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault();
+                                          skipLyricBlurRef.current = true;
+                                          commitInlineLyric();
+                                        } else if (e.key === 'Escape') {
+                                          e.preventDefault();
+                                          skipLyricBlurRef.current = true;
+                                          setEditingLyric(null);
+                                        } else if (e.key === 'Tab' || e.key === ' ') {
+                                          e.preventDefault();
+                                          skipLyricBlurRef.current = true;
+                                          commitInlineLyric(e.shiftKey ? -1 : 1);
+                                        }
+                                      }}
+                                      className="w-full h-5 px-1 text-center text-[12px] font-medium rounded border border-[#1E4E79] bg-white text-[#18181B] shadow-sm focus:outline-none"
+                                      style={{ fontFamily: aesthetics.fonts.lyricFont }}
+                                    />
+                                  </foreignObject>
+                                ) : (
+                                  formattedSyllable.displayText && (
+                                    <text
+                                      x={noteX}
+                                      y={noteY + aesthetics.metrics.lyricOffsetY}
+                                      textAnchor="middle"
+                                      style={{
+                                        fontFamily: aesthetics.fonts.lyricFont,
+                                        fontWeight: 500,
+                                        fill: fontConfig.textColor,
+                                      }}
+                                      fontSize="13"
+                                      className="select-text"
+                                    >
+                                      {formattedSyllable.displayText}
+                                    </text>
+                                  )
                                 )}
                               </g>
                             );

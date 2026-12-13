@@ -312,5 +312,79 @@ describe('EngravingCanvas', () => {
     expect(container.querySelector('[data-slur-segment="outgoing"]')).toBeInTheDocument();
     expect(container.querySelector('[data-slur-segment="incoming"]')).toBeInTheDocument();
   });
+
+  it('supports inline double-click lyric editing with Tab advancement, Enter commit, Escape cancel, and An. pickup label', () => {
+    const onSelectNote = vi.fn();
+    const onUpdateNoteLyric = vi.fn();
+
+    const pickupScore: ScoreData = {
+      ...INDONESIA_RAYA_SCORE,
+      tracks: [
+        {
+          ...INDONESIA_RAYA_SCORE.tracks[0],
+          measures: [
+            {
+              id: 'm_an',
+              measureNumber: 0,
+              isPickup: true,
+              barlineType: 'single',
+              notes: [
+                { id: 'n_an1', numeral: 5, octave: 0, accidental: 'natural', duration: 1, offset: 0, midiPitch: 67, syllable: 'Ma-' },
+              ],
+            },
+            {
+              id: 'm_full',
+              measureNumber: 1,
+              barlineType: 'final',
+              notes: [
+                { id: 'n_f1', numeral: 1, octave: 0, accidental: 'natural', duration: 2, offset: 0, midiPitch: 60 },
+                { id: 'n_f2', numeral: 3, octave: 0, accidental: 'natural', duration: 2, offset: 2, midiPitch: 64 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const { container, getByLabelText, queryByLabelText } = render(
+      <EngravingCanvas
+        score={pickupScore}
+        activeTrackId="soprano"
+        selectedNoteId="n_an1"
+        onSelectNote={onSelectNote}
+        onUpdateNoteLyric={onUpdateNoteLyric}
+        currentPlaybackBeat={0}
+      />
+    );
+
+    // Pickup measure renders An.
+    expect(container.querySelector('[data-pickup-measure="true"]')?.textContent).toBe('An.');
+
+    // Double-click first note -> opens inline lyric input pre-filled with 'Ma-'
+    const firstNote = container.querySelector('[data-note-id="n_an1"]')!;
+    fireEvent.doubleClick(firstNote);
+    const input1 = getByLabelText(/Sunting lirik Sopran/i) as HTMLInputElement;
+    expect(input1.value).toBe('Ma-');
+
+    // Edit & press Tab -> commits 'Su-' and advances to n_f1
+    fireEvent.change(input1, { target: { value: 'Su-' } });
+    fireEvent.keyDown(input1, { key: 'Tab' });
+    expect(onUpdateNoteLyric).toHaveBeenCalledWith('n_an1', 'Su-');
+
+    const input2 = getByLabelText(/Sunting lirik Sopran/i) as HTMLInputElement;
+    fireEvent.change(input2, { target: { value: 'ci' } });
+    fireEvent.keyDown(input2, { key: 'Enter' });
+    expect(onUpdateNoteLyric).toHaveBeenCalledWith('n_f1', 'ci');
+    expect(queryByLabelText(/Sunting lirik Sopran/i)).toBeNull();
+
+    // Double-click n_f2 and press Escape -> cancels without committing
+    const thirdNote = container.querySelector('[data-note-id="n_f2"]')!;
+    fireEvent.doubleClick(thirdNote);
+    const input3 = getByLabelText(/Sunting lirik Sopran/i) as HTMLInputElement;
+    fireEvent.change(input3, { target: { value: 'Batal' } });
+    fireEvent.keyDown(input3, { key: 'Escape' });
+    expect(onUpdateNoteLyric).not.toHaveBeenCalledWith('n_f2', 'Batal');
+    expect(queryByLabelText(/Sunting lirik Sopran/i)).toBeNull();
+  });
 });
 
